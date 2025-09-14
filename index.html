@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HELOC Payment Calculator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+    <div class="bg-white p-8 rounded-xl shadow-2xl w-full max-w-3xl transform transition-transform duration-300 hover:scale-105">
+        <!-- Main Heading -->
+        <h1 class="text-4xl font-extrabold text-center text-gray-800 mb-6">HELOC Payment Calculator</h1>
+        <p class="text-center text-gray-500 mb-8">Estimate your monthly payments and total costs.</p>
+
+        <!-- Input Fields -->
+        <div class="space-y-6">
+            <div>
+                <label for="loanAmount" class="block text-sm font-medium text-gray-700">Loan Amount ($)</label>
+                <input type="number" id="loanAmount" class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" placeholder="e.g., 50000">
+            </div>
+            <div>
+                <label for="interestRate" class="block text-sm font-medium text-gray-700">Annual Interest Rate (%)</label>
+                <input type="number" id="interestRate" class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" step="0.01" placeholder="e.g., 8.5">
+            </div>
+            <div>
+                <label for="interestOnlyPeriod" class="block text-sm font-medium text-gray-700">Interest-Only Period (Years)</label>
+                <input type="number" id="interestOnlyPeriod" class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" step="1" value="10" placeholder="e.g., 10">
+            </div>
+            <div>
+                <label for="repaymentPeriod" class="block text-sm font-medium text-gray-700">Repayment Period (Years)</label>
+                <input type="number" id="repaymentPeriod" class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" step="1" value="10" placeholder="e.g., 10">
+            </div>
+            <div>
+                <label for="additionalPayment" class="block text-sm font-medium text-gray-700">Additional Monthly Payment ($)</label>
+                <input type="number" id="additionalPayment" class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500" step="1" value="0" placeholder="e.g., 100">
+            </div>
+        </div>
+
+        <!-- Buttons -->
+        <div class="mt-8 flex flex-col md:flex-row space-y-4 md:space-y-0 md:space-x-4">
+            <button onclick="calculatePayment()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-all duration-300 transform hover:scale-105">
+                Calculate Payments
+            </button>
+            <button id="showTableBtn" onclick="toggleAmortizationTable()" class="w-full bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-all duration-300 transform hover:scale-105" style="display:none;">
+                Show Amortization Table
+            </button>
+        </div>
+
+        <!-- Results Display -->
+        <div id="results" class="mt-10 p-6 bg-gray-50 rounded-xl border border-gray-200" style="display:none;">
+            <h2 class="text-2xl font-semibold text-center text-gray-800 mb-4">Your Estimated Payments</h2>
+            <div class="space-y-4">
+                <div class="flex flex-col md:flex-row justify-between items-center bg-white p-4 rounded-lg shadow-sm">
+                    <span class="text-gray-600 font-medium">Monthly Interest-Only Payment:</span>
+                    <span id="interestOnlyPayment" class="text-xl font-bold text-blue-600 mt-2 md:mt-0">$0.00</span>
+                </div>
+                <div class="flex flex-col md:flex-row justify-between items-center bg-white p-4 rounded-lg shadow-sm">
+                    <span class="text-gray-600 font-medium">Monthly P&I Payment:</span>
+                    <span id="repaymentPayment" class="text-xl font-bold text-green-600 mt-2 md:mt-0">$0.00</span>
+                </div>
+            </div>
+
+            <!-- Summary Table -->
+            <div id="summary" class="mt-6">
+                <h3 class="text-xl font-semibold text-center text-gray-800 mb-4">Loan Summary</h3>
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center text-gray-700">
+                        <span class="font-medium">Total Loan Term:</span>
+                        <span id="totalTerm" class="font-bold">20 years</span>
+                    </div>
+                    <div class="flex justify-between items-center text-gray-700">
+                        <span class="font-medium">Total Principal Paid:</span>
+                        <span id="totalPrincipal" class="font-bold">$0.00</span>
+                    </div>
+                    <div class="flex justify-between items-center text-gray-700">
+                        <span class="font-medium">Total Interest Paid:</span>
+                        <span id="totalInterest" class="font-bold">$0.00</span>
+                    </div>
+                    <div class="flex justify-between items-center text-gray-700 text-lg font-semibold border-t pt-2">
+                        <span>Overall Total Payment:</span>
+                        <span id="overallTotal" class="text-green-700">$0.00</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Graphs Section -->
+            <div class="mt-8">
+                <h3 class="text-xl font-semibold text-center text-gray-800 mb-4">Payment Breakdown by Month</h3>
+                <canvas id="paymentChart"></canvas>
+            </div>
+
+            <div class="mt-8">
+                <h3 class="text-xl font-semibold text-center text-gray-800 mb-4">Cumulative Payments</h3>
+                <canvas id="cumulativeChart"></canvas>
+            </div>
+
+            <!-- Amortization Table Section -->
+            <div id="amortizationTableSection" class="mt-8 overflow-x-auto" style="display:none;">
+                <h3 class="text-xl font-semibold text-center text-gray-800 mb-4">Amortization Schedule</h3>
+                <table class="bg-white border border-gray-200 rounded-lg shadow-sm w-full">
+                    <thead>
+                        <tr class="bg-gray-100 text-gray-600 text-sm leading-normal uppercase">
+                            <th class="py-3 px-4 text-left">Month</th>
+                            <th class="py-3 px-4 text-right">Start Bal.</th>
+                            <th class="py-3 px-4 text-right">Payment</th>
+                            <th class="py-3 px-4 text-right">Principal</th>
+                            <th class="py-3 px-4 text-right">Interest</th>
+                            <th class="py-3 px-4 text-right">End Bal.</th>
+                        </tr>
+                    </thead>
+                    <tbody id="amortizationTableBody" class="text-gray-600 text-sm font-light">
+                        <!-- Table rows will be inserted here by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Error/Message Box -->
+        <div id="messageBox" class="mt-4 p-4 text-center text-sm font-medium rounded-lg" style="display:none;"></div>
+    </div>
+
+    <script>
+        let myChart;
+        let cumulativeChart;
+
+        function showMessage(message, type = 'error') {
+            const messageBox = document.getElementById('messageBox');
+            messageBox.textContent = message;
+            messageBox.style.display = 'block';
+            if (type === 'error') {
+                messageBox.classList.remove('bg-green-100', 'text-green-800');
+                messageBox.classList.add('bg-red-100', 'text-red-800');
+            } else {
+                messageBox.classList.remove('bg-red-100', 'text-red-800');
+                messageBox.classList.add('bg-green-100', 'text-green-800');
+            }
+        }
+
+        function formatCurrency(amount) {
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD'
+            }).format(amount);
+        }
+
+        function toggleAmortizationTable() {
+            const tableSection = document.getElementById('amortizationTableSection');
+            const showTableBtn = document.getElementById('showTableBtn');
+            if (tableSection.style.display === 'none') {
+                tableSection.style.display = 'block';
+                showTableBtn.textContent = 'Hide Amortization Table';
+            } else {
+                tableSection.style.display = 'none';
+                showTableBtn.textContent = 'Show Amortization Table';
+            }
+        }
+
+        function calculatePayment() {
+            const loanAmountInput = document.getElementById('loanAmount');
+            const interestRateInput = document.getElementById('interestRate');
+            const interestOnlyPeriodInput = document.getElementById('interestOnlyPeriod');
+            const repaymentPeriodInput = document.getElementById('repaymentPeriod');
+            const additionalPaymentInput = document.getElementById('additionalPayment');
+            const resultsDiv = document.getElementById('results');
+            const showTableBtn = document.getElementById('showTableBtn');
+            const messageBox = document.getElementById('messageBox');
+
+            messageBox.style.display = 'none';
+            resultsDiv.style.display = 'none';
+            showTableBtn.style.display = 'none';
+
+            const loanAmount = parseFloat(loanAmountInput.value);
+            const interestRate = parseFloat(interestRateInput.value);
+            const interestOnlyPeriod = parseFloat(interestOnlyPeriodInput.value);
+            const repaymentPeriod = parseFloat(repaymentPeriodInput.value);
+            const additionalPayment = parseFloat(additionalPaymentInput.value) || 0;
+
+            // Input validation
+            if (isNaN(loanAmount) || isNaN(interestRate) || isNaN(interestOnlyPeriod) || isNaN(repaymentPeriod) ||
+                loanAmount <= 0 || interestRate < 0 || interestOnlyPeriod < 0 || repaymentPeriod < 0 || additionalPayment < 0) {
+                showMessage('Please enter valid positive numbers for all fields.');
+                return;
+            }
+
+            const monthlyRate = (interestRate / 100) / 12;
+
+            // Calculation for Interest-Only Period
+            const interestOnlyPayment = loanAmount * monthlyRate;
+
+            // Calculation for Repayment Period
+            const n = repaymentPeriod * 12; // Repayment period in months
+            const repaymentPayment = loanAmount * (monthlyRate * Math.pow(1 + monthlyRate, n)) / (Math.pow(1 + monthlyRate, n) - 1);
+
+            // Simulation for charts and table
+            let remainingPrincipal = loanAmount;
+            let totalInterestRP = 0;
+            let monthsRepaid = 0;
+            let totalPaymentsMade = 0;
+            
+            const principalData = [];
+            const interestData = [];
+            const labels = [];
+            const cumulativePaymentData = [];
+            const amortizationData = [];
+
+            // Interest-Only Period simulation
+            for (let i = 0; i < interestOnlyPeriod * 12; i++) {
+                const startingBalance = remainingPrincipal;
+                const monthlyInterest = remainingPrincipal * monthlyRate;
+                const monthlyPrincipal = 0;
+                const monthlyPayment = monthlyInterest;
+
+                totalPaymentsMade += monthlyPayment;
+
+                principalData.push(monthlyPrincipal);
+                interestData.push(monthlyInterest);
+                labels.push(`Month ${i + 1}`);
+                cumulativePaymentData.push(totalPaymentsMade);
+                
+                amortizationData.push({
+                    month: i + 1,
+                    startingBalance,
+                    payment: monthlyPayment,
+                    principal: monthlyPrincipal,
+                    interest: monthlyInterest,
+                    endingBalance: remainingPrincipal
+                });
+            }
+
+            // Repayment Period simulation
+            const effectiveMonthlyPayment = repaymentPayment + additionalPayment;
+            while (remainingPrincipal > 0 && monthsRepaid < n) {
+                const startingBalance = remainingPrincipal;
+                const monthlyInterest = remainingPrincipal * monthlyRate;
+                let monthlyPrincipal = effectiveMonthlyPayment - monthlyInterest;
+
+                if (monthlyPrincipal < 0) {
+                     monthlyPrincipal = 0;
+                }
+
+                if (remainingPrincipal < monthlyPrincipal) {
+                    monthlyPrincipal = remainingPrincipal;
+                }
+                
+                const monthlyPayment = monthlyPrincipal + monthlyInterest;
+
+                totalInterestRP += monthlyInterest;
+                remainingPrincipal -= monthlyPrincipal;
+                totalPaymentsMade += monthlyPayment;
+
+                principalData.push(monthlyPrincipal);
+                interestData.push(monthlyInterest);
+                labels.push(`Month ${interestOnlyPeriod * 12 + monthsRepaid + 1}`);
+                cumulativePaymentData.push(totalPaymentsMade);
+                
+                amortizationData.push({
+                    month: interestOnlyPeriod * 12 + monthsRepaid + 1,
+                    startingBalance,
+                    payment: monthlyPayment,
+                    principal: monthlyPrincipal,
+                    interest: monthlyInterest,
+                    endingBalance: Math.max(0, remainingPrincipal)
+                });
+                
+                monthsRepaid++;
+            }
+
+            // Final totals
+            const totalLoanTermMonths = (interestOnlyPeriod * 12) + monthsRepaid;
+            const overallTotalInterest = (interestOnlyPayment * interestOnlyPeriod * 12) + totalInterestRP;
+            const overallTotalPayment = loanAmount + overallTotalInterest;
+            const totalPrincipalPaid = loanAmount;
+
+            // Display results
+            document.getElementById('interestOnlyPayment').textContent = formatCurrency(interestOnlyPayment);
+            document.getElementById('repaymentPayment').textContent = formatCurrency(repaymentPayment);
+            
+            document.getElementById('totalTerm').textContent = `${(totalLoanTermMonths / 12).toFixed(1)} years`;
+            document.getElementById('totalPrincipal').textContent = formatCurrency(totalPrincipalPaid);
+            document.getElementById('totalInterest').textContent = formatCurrency(overallTotalInterest);
+            document.getElementById('overallTotal').textContent = formatCurrency(overallTotalPayment);
+            
+            resultsDiv.style.display = 'block';
+            showTableBtn.style.display = 'block';
+
+            // Destroy existing charts if they exist
+            if (myChart) {
+                myChart.destroy();
+            }
+            if (cumulativeChart) {
+                cumulativeChart.destroy();
+            }
+
+            // Create Payment Breakdown Chart
+            const ctx1 = document.getElementById('paymentChart').getContext('2d');
+            myChart = new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Interest Paid',
+                        data: interestData,
+                        backgroundColor: 'rgba(239, 68, 68, 0.8)',
+                        stack: 'payments'
+                    }, {
+                        label: 'Principal Paid',
+                        data: principalData,
+                        backgroundColor: 'rgba(52, 211, 153, 0.8)',
+                        stack: 'payments'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        x: {
+                            stacked: true,
+                            title: {
+                                display: true,
+                                text: 'Months'
+                            }
+                        },
+                        y: {
+                            stacked: true,
+                            title: {
+                                display: true,
+                                text: 'Payment Amount ($)'
+                            },
+                            ticks: {
+                                callback: function(value) {
+                                    return formatCurrency(value);
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.y !== null) {
+                                        label += formatCurrency(context.parsed.y);
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Create Cumulative Chart
+            const ctx2 = document.getElementById('cumulativeChart').getContext('2d');
+            cumulativeChart = new Chart(ctx2, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Cumulative Payments',
+                        data: cumulativePaymentData,
+                        borderColor: 'rgba(59, 130, 246, 1)',
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                        fill: false,
+                        tension: 0.1,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Months'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Amount ($)'
+                            },
+                            ticks: {
+                                callback: function(value) {
+                                    return formatCurrency(value);
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.y !== null) {
+                                        label += formatCurrency(context.parsed.y);
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Render Amortization Table
+            renderAmortizationTable(amortizationData);
+        }
+
+        function renderAmortizationTable(data) {
+            const tableBody = document.getElementById('amortizationTableBody');
+            tableBody.innerHTML = ''; // Clear existing content
+
+            data.forEach((row, index) => {
+                const tr = document.createElement('tr');
+                tr.classList.add('border-b', 'border-gray-200', 'hover:bg-gray-50');
+                if (index % 2 !== 0) {
+                    tr.classList.add('bg-gray-50');
+                }
+
+                const cells = [
+                    row.month,
+                    formatCurrency(row.startingBalance),
+                    formatCurrency(row.payment),
+                    formatCurrency(row.principal),
+                    formatCurrency(row.interest),
+                    formatCurrency(row.endingBalance)
+                ];
+
+                cells.forEach((cellText, cellIndex) => {
+                    const td = document.createElement('td');
+                    td.classList.add('py-3', 'px-4');
+                    if (cellIndex > 0) {
+                        td.classList.add('text-right');
+                    } else {
+                        td.classList.add('text-left');
+                    }
+                    td.textContent = cellText;
+                    tr.appendChild(td);
+                });
+
+                tableBody.appendChild(tr);
+            });
+        }
+    </script>
+</body>
+</html>
